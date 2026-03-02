@@ -1,0 +1,123 @@
+<%- include('../layouts/main', { body: `
+<div class="container-xl py-4">
+  <div class="d-flex align-items-center gap-2 mb-4 text-muted small">
+    <a href="/dashboard" class="text-muted text-decoration-none"><i class="bi bi-grid me-1"></i>Dashboard</a>
+    <span>/</span><span>Upload File</span>
+  </div>
+  <h2 class="fw-bold mb-1">Upload File</h2>
+  <p class="text-muted mb-4">Files are encrypted with AES-256-GCM before storage. Allowed: PDF, DOCX, TXT, PNG, JPG, XLSX — max 10 MB</p>
+
+  ${error ? `<div class="alert alert-danger">${error}</div>` : ''}
+
+  <form method="POST" action="/api/files/upload" enctype="multipart/form-data" id="uploadForm">
+    <div class="row g-4">
+
+      <!-- Drop Zone -->
+      <div class="col-lg-7">
+        <div id="dropZone" class="border border-secondary border-dashed rounded-3 p-5 text-center"
+             style="cursor:pointer;transition:all .2s;min-height:200px;display:flex;flex-direction:column;justify-content:center;align-items:center">
+          <i class="bi bi-cloud-upload fs-1 text-info mb-3" id="dropIcon"></i>
+          <div id="dropText">
+            <p class="fw-bold mb-1">Drag & drop your file here, or <span class="text-info">click to browse</span></p>
+            <p class="text-muted small mb-0">PDF, DOCX, TXT, PNG, JPG, XLSX — max 10 MB</p>
+          </div>
+          <div id="fileInfo" class="d-none">
+            <div class="badge bg-success px-3 py-2 fs-6" id="fileName"></div>
+            <div class="text-muted small mt-2" id="fileSize"></div>
+          </div>
+          <input type="file" name="file" id="fileInput" class="d-none"
+                 accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg,.xlsx" required>
+        </div>
+
+        <!-- Encryption preview -->
+        <div class="card bg-dark border-success border-opacity-25 mt-3 p-3 d-none" id="encPreview">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <i class="bi bi-shield-lock-fill text-success fs-5"></i>
+            <span class="fw-semibold">Encryption Applied</span>
+            <span class="badge bg-success ms-auto">AES-256-GCM</span>
+          </div>
+          <p class="text-muted small mb-1">Your file will be encrypted with a unique Data Encryption Key (DEK) before upload to AWS S3. The DEK is itself encrypted with a master Key Encryption Key (KEK).</p>
+          <code class="text-success small">Algorithm: AES-256-GCM | Key: 256-bit | IV: 96-bit | Auth Tag: 128-bit</code>
+        </div>
+      </div>
+
+      <!-- Options -->
+      <div class="col-lg-5">
+        <div class="card bg-dark border-secondary p-4">
+          <h5 class="fw-bold mb-3"><i class="bi bi-sliders me-2"></i>Token Options</h5>
+
+          <div class="mb-3">
+            <label class="form-label text-secondary small fw-semibold"><i class="bi bi-clock me-1"></i>Expiry Duration</label>
+            <select name="durationMs" class="form-select bg-black text-light border-secondary">
+              ${expiryOptions.map(o => `<option value="${o.ms}">${o.label}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label text-secondary small fw-semibold"><i class="bi bi-eye me-1"></i>View Limit</label>
+            <select name="maxViews" class="form-select bg-black text-light border-secondary">
+              <option value="0">Unlimited</option>
+              ${[1,3,5,10].map(v => `<option value="${v}">${v} View${v>1?'s':''}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label text-secondary small fw-semibold"><i class="bi bi-key me-1"></i>Password <span class="text-muted fw-normal">(optional)</span></label>
+            <input type="password" name="password" class="form-control bg-black text-light border-secondary" placeholder="Leave empty for no password">
+          </div>
+
+          <div class="mb-4 form-check">
+            <input type="checkbox" class="form-check-input" id="ipBind" name="ipBind">
+            <label class="form-check-label text-secondary small" for="ipBind">
+              <i class="bi bi-geo-alt me-1"></i>Bind to my IP address
+            </label>
+          </div>
+
+          <div class="bg-secondary bg-opacity-10 rounded p-2 mb-3 small text-muted">
+            <i class="bi bi-info-circle me-1"></i>Token: 256-bit cryptographically random hex string — cannot be guessed or brute-forced.
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" id="uploadBtn">
+            <i class="bi bi-rocket-takeoff me-2"></i>Encrypt & Upload
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+const dropZone  = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const dropText  = document.getElementById('dropText');
+const fileInfo  = document.getElementById('fileInfo');
+const fileName  = document.getElementById('fileName');
+const fileSize  = document.getElementById('fileSize');
+const encPrev   = document.getElementById('encPreview');
+const uploadBtn = document.getElementById('uploadBtn');
+
+dropZone.addEventListener('click', () => fileInput.click());
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('border-info'); });
+dropZone.addEventListener('dragleave', ()=> dropZone.classList.remove('border-info'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('border-info');
+  if (e.dataTransfer.files[0]) showFile(e.dataTransfer.files[0]);
+});
+
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) showFile(fileInput.files[0]); });
+
+function showFile(f) {
+  fileName.textContent = f.name;
+  fileSize.textContent = (f.size/1024).toFixed(1) + ' KB';
+  dropText.classList.add('d-none');
+  fileInfo.classList.remove('d-none');
+  encPrev.classList.remove('d-none');
+}
+
+document.getElementById('uploadForm').addEventListener('submit', () => {
+  uploadBtn.disabled = true;
+  uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Encrypting & Uploading...';
+});
+</script>
+` }) %>

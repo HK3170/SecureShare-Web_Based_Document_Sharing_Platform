@@ -1,0 +1,15 @@
+<%- include('../layouts/main', { body: `
+<div class="d-flex justify-content-center align-items-center" style="min-height:80vh">
+  <div class="card bg-dark border-danger border-opacity-50 p-4 text-center" style="width:100%;max-width:460px">
+    <div style="font-size:4rem" class="mb-3">${icon}</div>
+    <h3 class="fw-bold text-danger mb-2">${title}</h3>
+    <p class="text-muted mb-4">${msg}</p>
+    <div class="bg-secondary bg-opacity-10 rounded p-3 mb-4 text-start small text-muted">
+      <strong>This attempt has been logged.</strong><br>
+      Timestamp: ${new Date().toLocaleString()}<br>
+      IP: [hashed for GDPR compliance]
+    </div>
+    <a href="/" class="btn btn-outline-light"><i class="bi bi-house me-1"></i>Back to Home</a>
+  </div>
+</div>
+` }) %>

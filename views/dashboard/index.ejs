@@ -1,0 +1,121 @@
+<%- include('../layouts/main', { body: `
+<div class="container-xl py-4">
+
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">Dashboard</h2>
+      <p class="text-muted mb-0">Welcome back, ${user.name}</p>
+    </div>
+    <a href="/api/files/upload" class="btn btn-primary">
+      <i class="bi bi-cloud-upload me-2"></i>Upload File
+    </a>
+  </div>
+
+  <!-- Stats -->
+  <div class="row g-3 mb-4">
+    ${[
+      ['Total Shares', stats.total, 'bi-folder2', 'text-info'],
+      ['Active',       stats.active,  'bi-check-circle', 'text-success'],
+      ['Revoked',      stats.revoked, 'bi-x-circle', 'text-danger'],
+      ['Expired',      stats.expired, 'bi-clock-history', 'text-secondary'],
+    ].map(([label, val, icon, col]) => `
+      <div class="col-6 col-md-3">
+        <div class="card bg-dark border-secondary text-center p-3">
+          <i class="bi ${icon} ${col} fs-3 mb-2"></i>
+          <div class="fw-bold fs-2 ${col}">${val}</div>
+          <div class="text-muted small">${label}</div>
+        </div>
+      </div>
+    `).join('')}
+  </div>
+
+  <!-- Shares Table -->
+  <div class="card bg-dark border-secondary mb-4">
+    <div class="card-header border-secondary d-flex justify-content-between align-items-center">
+      <h5 class="mb-0"><i class="bi bi-link-45deg me-2"></i>Your Shares</h5>
+      <span class="badge bg-secondary">${tokens.length} total</span>
+    </div>
+    <div class="card-body p-0">
+      ${tokens.length === 0 ? `
+        <div class="text-center py-5 text-muted">
+          <i class="bi bi-inbox fs-1 d-block mb-3"></i>
+          <p class="mb-3">No shares yet. Upload your first file to get started.</p>
+          <a href="/api/files/upload" class="btn btn-primary">Upload a File</a>
+        </div>
+      ` : `
+        <div class="table-responsive">
+          <table class="table table-dark table-hover align-middle mb-0">
+            <thead class="table-secondary">
+              <tr>
+                <th>File</th><th>Status</th><th>Expires</th><th>Views</th><th>Password</th><th>Created</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tokens.map(t => {
+                const statusBadge = {
+                  active:  '<span class="badge bg-success">Active</span>',
+                  revoked: '<span class="badge bg-danger">Revoked</span>',
+                  expired: '<span class="badge bg-secondary">Expired</span>',
+                  limit:   '<span class="badge bg-warning text-dark">Limit Reached</span>',
+                }[t.status];
+                const views = t.maxViews === 0 ? `${t.viewsUsed} (unlimited)` : `${t.viewsUsed}/${t.maxViews}`;
+                const pct   = t.maxViews > 0 ? Math.min((t.viewsUsed/t.maxViews)*100, 100) : 0;
+                const expiry = t.status === 'active'
+                  ? `<span class="countdown text-warning font-monospace small" data-expires="${new Date(t.expiresAt).getTime()}">Loading...</span>`
+                  : `<span class="text-muted small">${new Date(t.expiresAt).toLocaleDateString()}</span>`;
+                return `
+                  <tr>
+                    <td>
+                      <div class="fw-semibold"><i class="bi bi-file-earmark me-1 text-info"></i>${t.fileId?.originalName || 'Unknown'}</div>
+                      <div class="text-muted" style="font-size:11px">${t.fileId ? ((t.fileId.size/1024).toFixed(1)+' KB') : ''}</div>
+                    </td>
+                    <td>${statusBadge}</td>
+                    <td>${expiry}</td>
+                    <td>
+                      <div class="small mb-1">${views}</div>
+                      ${t.maxViews > 0 ? `<div class="progress" style="height:4px;width:80px"><div class="progress-bar bg-info" style="width:${pct}%"></div></div>` : ''}
+                    </td>
+                    <td>${t.passwordHash ? '<i class="bi bi-lock-fill text-warning"></i>' : '<span class="text-muted">—</span>'}</td>
+                    <td class="text-muted small">${new Date(t.createdAt).toLocaleDateString()}</td>
+                    <td>
+                      <div class="d-flex gap-1 flex-wrap">
+                        <a href="/dashboard/share/${t._id}" class="btn btn-sm btn-outline-info">Details</a>
+                        ${t.status === 'active' ? `<button class="btn btn-sm btn-outline-danger revoke-btn" data-id="${t._id}">Revoke</button>` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+  </div>
+
+  <!-- Recent Audit Logs -->
+  ${recentLogs.length > 0 ? `
+    <div class="card bg-dark border-secondary">
+      <div class="card-header border-secondary"><h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>Recent Audit Log</h5></div>
+      <div class="table-responsive">
+        <table class="table table-dark table-sm mb-0">
+          <thead class="table-secondary">
+            <tr><th>Time</th><th>Outcome</th><th>IP Hash (GDPR)</th></tr>
+          </thead>
+          <tbody>
+            ${recentLogs.map(l => `
+              <tr>
+                <td class="font-monospace small text-muted">${new Date(l.timestamp).toLocaleString()}</td>
+                <td><span class="badge ${l.outcome==='SUCCESS'?'bg-success':l.outcome==='REVOKED'||l.outcome==='NOT_FOUND'?'bg-danger':'bg-warning text-dark'}">${l.outcome}</span></td>
+                <td class="font-monospace small text-muted">${l.ipHash}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  ` : ''}
+
+</div>
+` }) %>

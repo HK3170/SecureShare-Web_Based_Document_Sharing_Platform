@@ -1,0 +1,152 @@
+<%- include('../layouts/main', { body: `
+<div class="container-xl py-4">
+  <div class="d-flex align-items-center gap-2 mb-4 text-muted small">
+    <a href="/dashboard" class="text-muted text-decoration-none"><i class="bi bi-grid me-1"></i>Dashboard</a>
+    <span>/</span><span>Share Detail</span>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <!-- Main card -->
+      <div class="card bg-dark border-secondary p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <h4 class="fw-bold mb-1"><i class="bi bi-file-earmark me-2 text-info"></i>${token.fileId.originalName}</h4>
+            <div class="text-muted small">${(token.fileId.size/1024).toFixed(1)} KB · Uploaded ${new Date(token.fileId.createdAt).toLocaleString()}</div>
+          </div>
+          <span class="badge ${{active:'bg-success',revoked:'bg-danger',expired:'bg-secondary',limit:'bg-warning text-dark'}[token.status]} px-3 py-2">${token.status.toUpperCase()}</span>
+        </div>
+
+        <!-- Share URL -->
+        <label class="form-label text-secondary small fw-semibold"><i class="bi bi-link-45deg me-1"></i>Share URL</label>
+        <div class="input-group mb-3">
+          <input type="text" class="form-control bg-black text-info border-secondary font-monospace small" value="${shareUrl}" id="shareUrl" readonly>
+          <button class="btn btn-outline-info" onclick="copyUrl()"><i class="bi bi-clipboard"></i></button>
+        </div>
+
+        <!-- QR Code -->
+        <div class="text-center mb-3">
+          <img src="${qrDataUrl}" class="rounded border border-secondary" style="width:140px;height:140px" alt="QR">
+        </div>
+
+        <!-- Token details grid -->
+        <div class="row g-2 mb-3">
+          <div class="col-4"><div class="bg-secondary bg-opacity-10 rounded p-2 text-center">
+            <div class="text-muted" style="font-size:11px">EXPIRES</div>
+            ${token.status==='active'?`<div class="countdown text-warning font-monospace small" data-expires="${new Date(token.expiresAt).getTime()}">...</div>`:`<div class="text-muted small">${new Date(token.expiresAt).toLocaleDateString()}</div>`}
+          </div></div>
+          <div class="col-4"><div class="bg-secondary bg-opacity-10 rounded p-2 text-center">
+            <div class="text-muted" style="font-size:11px">VIEWS</div>
+            <div class="fw-bold small">${token.viewsUsed} / ${token.maxViews===0?'∞':token.maxViews}</div>
+            ${token.maxViews>0?`<div class="progress mt-1" style="height:4px"><div class="progress-bar bg-info" style="width:${Math.min(token.viewsUsed/token.maxViews*100,100)}%"></div></div>`:''}
+          </div></div>
+          <div class="col-4"><div class="bg-secondary bg-opacity-10 rounded p-2 text-center">
+            <div class="text-muted" style="font-size:11px">PASSWORD</div>
+            <div class="small">${token.passwordHash?'<i class="bi bi-lock-fill text-warning"></i> Protected':'<span class="text-muted">None</span>'}</div>
+          </div></div>
+        </div>
+
+        <!-- Token hex -->
+        <div class="bg-secondary bg-opacity-10 rounded p-2 mb-3">
+          <div class="text-muted" style="font-size:11px">TOKEN (256-bit entropy)</div>
+          <code class="text-info small">${token.token}</code>
+        </div>
+
+        <!-- S3 / Encryption -->
+        <div class="bg-success bg-opacity-10 border border-success border-opacity-25 rounded p-2 mb-3">
+          <div class="text-muted" style="font-size:11px">ENCRYPTED S3 KEY</div>
+          <code class="text-success small">${token.fileId.s3Key}</code>
+        </div>
+
+        ${token.status==='active' ? `
+          <button class="btn btn-danger" id="revokeBtn" data-id="${token._id}">
+            <i class="bi bi-x-circle me-1"></i>Revoke Access
+          </button>
+        ` : ''}
+      </div>
+
+      <!-- Audit Log -->
+      <div class="card bg-dark border-secondary">
+        <div class="card-header border-secondary d-flex justify-content-between">
+          <h5 class="mb-0"><i class="bi bi-journal-text me-2"></i>Audit Log</h5>
+          <span class="badge bg-secondary">${logs.length} entries</span>
+        </div>
+        ${logs.length===0 ? `
+          <div class="text-center py-4 text-muted">No access attempts recorded yet.</div>
+        ` : `
+          <div class="table-responsive">
+            <table class="table table-dark table-sm mb-0">
+              <thead class="table-secondary">
+                <tr><th>Timestamp</th><th>Outcome</th><th>IP Hash (GDPR)</th><th>UA Hash</th></tr>
+              </thead>
+              <tbody>
+                ${logs.map(l=>`
+                  <tr>
+                    <td class="font-monospace small text-muted">${new Date(l.timestamp).toLocaleString()}</td>
+                    <td><span class="badge ${l.outcome==='SUCCESS'?'bg-success':l.outcome.includes('WRONG')||l.outcome.includes('MISMATCH')?'bg-warning text-dark':'bg-danger'}">${l.outcome}</span></td>
+                    <td class="font-monospace small text-muted">${l.ipHash}</td>
+                    <td class="font-monospace small text-muted">${l.userAgentHash}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    </div>
+
+    <!-- Side Panel -->
+    <div class="col-lg-4">
+      <div class="card bg-dark border-secondary p-3 mb-3">
+        <h6 class="fw-bold mb-3"><i class="bi bi-shield-check me-2 text-success"></i>Security Checks</h6>
+        ${[
+          ['Token exists', true],
+          ['Not revoked',  !token.revoked],
+          ['Not expired',  new Date() < new Date(token.expiresAt)],
+          ['Views within limit', token.maxViews===0||token.viewsUsed<token.maxViews],
+        ].map(([label,pass])=>`
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary border-opacity-25">
+            <span class="small">${label}</span>
+            <span class="badge ${pass?'bg-success':'bg-danger'}">${pass?'✓ Pass':'✗ Fail'}</span>
+          </div>
+        `).join('')}
+        ${token.passwordHash?`<div class="d-flex justify-content-between py-2"><span class="small">Password required</span><span class="badge bg-warning text-dark">Yes</span></div>`:''}
+        ${token.ipBind?`<div class="d-flex justify-content-between py-2"><span class="small">IP binding</span><span class="badge bg-warning text-dark">Active</span></div>`:''}
+      </div>
+
+      <div class="card bg-dark border-info border-opacity-25 p-3 mb-3">
+        <h6 class="fw-bold mb-2 text-info"><i class="bi bi-person-check me-2"></i>GDPR Compliance</h6>
+        <ul class="list-unstyled small text-muted mb-0">
+          <li class="mb-1"><i class="bi bi-check text-success me-1"></i>IP stored as SHA-256 hash</li>
+          <li class="mb-1"><i class="bi bi-check text-success me-1"></i>No personal identifiers</li>
+          <li class="mb-1"><i class="bi bi-check text-success me-1"></i>Auto-deleted after expiry</li>
+          <li><i class="bi bi-check text-success me-1"></i>Data minimisation by design</li>
+        </ul>
+      </div>
+
+      <div class="card bg-dark border-secondary p-3">
+        <h6 class="fw-bold mb-2 text-secondary"><i class="bi bi-diagram-3 me-2"></i>STRIDE Threat Model</h6>
+        <ul class="list-unstyled small text-muted mb-0">
+          <li class="mb-1">🛡 <strong>Spoofing</strong> → 256-bit token</li>
+          <li class="mb-1">🛡 <strong>Tampering</strong> → AES-GCM auth tag</li>
+          <li class="mb-1">🛡 <strong>Repudiation</strong> → Audit log</li>
+          <li class="mb-1">🛡 <strong>Info Disclosure</strong> → Encryption</li>
+          <li class="mb-1">🛡 <strong>DoS</strong> → Rate limiting</li>
+          <li>🛡 <strong>Elevation</strong> → Token validation</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function copyUrl() {
+  navigator.clipboard.writeText(document.getElementById('shareUrl').value);
+}
+document.getElementById('revokeBtn')?.addEventListener('click', async function() {
+  if (!confirm('Revoke this token? All future access will be permanently blocked.')) return;
+  const res = await fetch('/api/tokens/' + this.dataset.id + '/revoke', { method:'POST' });
+  if ((await res.json()).success) location.reload();
+});
+</script>
+` }) %>
