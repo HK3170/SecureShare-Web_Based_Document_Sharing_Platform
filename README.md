@@ -38,13 +38,12 @@ SecureShare replaces permanent, never-expiring file links with time-limited, vie
 ### Prerequisites
 - Node.js v18+
 - MongoDB Atlas account (free tier)
-- AWS S3 bucket (free tier)
 
 ### Setup
 
 ```bash
 # 1. Clone and install
-git clone <your-repo-url>
+git clone https://github.com/HK3170/SecureShare-Web_Based_Document_Sharing_Platform.git
 cd secureshare
 npm install
 
@@ -75,7 +74,6 @@ See `.env.example` for all required variables.
 
 ```
 Browser → Express (Node.js) → MongoDB Atlas (metadata)
-                            → AWS S3 (encrypted files)
 ```
 
 ## Security
